@@ -1,7 +1,6 @@
 module main
 
 import strconv
-import strings
 import net
 
 const header_limit = 16384
@@ -380,8 +379,9 @@ fn (mut b Buffer) response_header(m &Message, remove []string, close bool) {
 
 struct Buffer {
 mut:
-	data strings.Builder
+	data []u8
 	pos  int
+	end  int
 }
 
 fn header_end(data []u8) int {
@@ -393,52 +393,73 @@ fn header_end(data []u8) int {
 	return -1
 }
 
-fn (b &Buffer) len() int { return b.data.len - b.pos }
+fn (b &Buffer) len() int { return b.end - b.pos }
 
 fn (b &Buffer) room() int { return buffer_limit - b.len() }
 
-// Borrow bytes for a synchronous read. Callers must discard the view before
-// changing the buffer. A V slice would mark the backing array as shared and
-// cause clear and compaction to discard or copy it on every I/O cycle.
+// Borrow bytes for a synchronous read. Callers discard the view before
+// changing the buffer. The backing array's length is the storage capacity.
 @[inline]
 fn (b &Buffer) bytes() []u8 {
-	if b.pos == 0 { return unsafe { b.data.data.vbytes(b.data.len) } }
-	return unsafe { (&u8(b.data.data) + b.pos).vbytes(b.len()) }
+	return b.data[b.pos..b.end]
 }
 
 fn (mut b Buffer) clear() {
-	b.data.clear()
 	b.pos = 0
+	b.end = 0
 }
 
 @[inline]
-fn (mut b Buffer) compact() {
-	if b.pos > 0 {
-		b.data.delete_many(0, b.pos)
-		b.pos = 0
+fn (mut b Buffer) reserve(size int) {
+	if size <= b.data.len - b.end { return }
+	b.grow_or_compact(size)
+}
+
+fn (mut b Buffer) grow_or_compact(size int) {
+	len := b.len()
+	required := len + size
+	if required > b.data.len {
+		mut capacity := if b.data.len == 0 { 2 } else { b.data.len }
+		for capacity < required { capacity *= 2 }
+		mut data := []u8{len: capacity}
+		copy(mut data, b.bytes())
+		b.data = data
+	} else {
+		copy(mut b.data, b.bytes())
 	}
+	b.pos = 0
+	b.end = len
 }
 
 fn (mut b Buffer) add(data []u8) {
-	b.compact()
-	b.data << data
+	if data.len > 0 {
+		b.reserve(data.len)
+		copy(mut b.data[b.end..], data)
+		b.end += data.len
+	}
 }
 
 // Build headers directly into the reusable output queue, avoiding a temporary
-// builder, string and byte-array copy for every request and response.
+// string and byte-array copy for every request and response.
 fn (mut b Buffer) write_string(s string) {
-	b.compact()
-	b.data.write_string(s)
+	b.write_string_range(s, 0, s.len)
 }
 
+// Check the source range once. reserve guarantees space for the entire copy.
+@[direct_array_access]
 fn (mut b Buffer) write_string_range(s string, start int, end int) {
-	b.compact()
-	b.data.write_string(s[start..end])
+	if start < 0 || end < start || end > s.len { panic('invalid buffer write range') }
+	size := end - start
+	b.reserve(size)
+	for i in 0 .. size {
+		b.data[b.end + i] = s[start + i]
+	}
+	b.end += size
 }
 
 fn (mut b Buffer) skip(n int) {
 	b.pos += n
-	if b.pos == b.data.len { b.clear() }
+	if b.pos == b.end { b.clear() }
 }
 
 // These queues have exclusive ownership. When the destination is drained,

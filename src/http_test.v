@@ -9,7 +9,12 @@ fn test_buffer_reads_keep_storage_for_compaction_and_reuse() {
 	b.write_string('-more')
 	assert b.data.data == storage
 	assert b.bytes().bytestr() == 'body-more'
+	b.add([u8(`!`)])
+	assert b.pos == 0
+	assert b.data.data == storage
+	assert b.bytes().bytestr() == 'body-more!'
 	b.skip(b.len())
+	assert b.bytes().len == 0
 	b.write_string('next')
 	assert b.data.data == storage
 	assert b.bytes().bytestr() == 'next'

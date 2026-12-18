@@ -45,7 +45,15 @@ jobs:
         name: Install macOS dependencies
         if: runner.os == 'macOS'
         run: |
-          brew install pkgconf openssl@3 re2 nghttp2 zstd
+          if [ "$RUNNER_ARCH" = X64 ]; then
+            # Intel has no Homebrew bottles. Reuse the runner's installed libraries.
+            native_pc="$(brew --prefix libnghttp2)/lib/pkgconfig:$(brew --prefix zstd)/lib/pkgconfig"
+            PKG_CONFIG_PATH="$native_pc" pkg-config --exists libnghttp2 libzstd
+            sh ci/build-re2.sh
+            echo "PKG_CONFIG_PATH=$PWD/.tools/regex/prefix/lib/pkgconfig:$native_pc" >> "$GITHUB_ENV"
+          else
+            brew install pkgconf openssl@3 re2 nghttp2 zstd
+          fi
           echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
 
       - name: Install Windows dependencies

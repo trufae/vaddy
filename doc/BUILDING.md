@@ -29,6 +29,10 @@ The Alpine job uses the same Makefile target as a local build. Each platform
 uploads an installable archive as an Actions artifact. Build jobs use read-only
 repository permissions and do not run a public CA issuance test.
 
+On Intel macOS, CI uses the runner's installed OpenSSL, libnghttp2 and Zstandard.
+[`ci/build-re2.sh`](../ci/build-re2.sh) builds pinned RE2 and Abseil sources
+with CMake because Homebrew no longer provides Intel bottles for these libraries.
+
 ## Tag releases
 
 Push a tag whose first character is a digit to publish a GitHub Release:

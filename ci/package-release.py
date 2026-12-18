@@ -82,6 +82,11 @@ def bundle_macos(stage, binary):
     packages = {parent for source in copies for parent in source.parents
                 if (parent / 'INSTALL_RECEIPT.json').is_file()}
     packages.add(Path(output('brew', '--prefix', 'ca-certificates')).resolve())
+    # ci/build-re2.sh installs both libraries under one local prefix on Intel.
+    regex = ROOT / '.tools/regex'
+    if any(regex / 'prefix' in source.parents for source in copies):
+        for project in ('abseil', 're2'):
+            copy(regex / project / 'LICENSE', stage / 'licenses' / project / 'LICENSE')
     for package in packages:
         for pattern in ('LICENSE*', 'COPYING*', 'NOTICE*'):
             for notice in package.glob(pattern):

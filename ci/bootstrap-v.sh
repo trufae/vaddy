@@ -3,22 +3,8 @@ set -eu
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 . "$script_dir/toolchain.env"
+. "$script_dir/checkout.sh"
 destination=${1:-.tools/v}
-
-checkout() {
-    repository=$1
-    revision=$2
-    directory=$3
-    if [ -e "$directory" ]; then
-        printf 'Compiler destination already exists: %s\n' "$directory" >&2
-        exit 1
-    fi
-    git init -q "$directory"
-    git -C "$directory" remote add origin "$repository"
-    git -C "$directory" fetch --depth 1 origin "$revision"
-    git -C "$directory" checkout -q --detach FETCH_HEAD
-    test "$(git -C "$directory" rev-parse HEAD)" = "$revision"
-}
 
 checkout "$V_REPOSITORY" "$V_REVISION" "$destination"
 checkout "$VC_REPOSITORY" "$VC_REVISION" "$destination/vc"

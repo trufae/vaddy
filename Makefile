@@ -19,6 +19,9 @@ OPENSSL_LIBDIR := $(shell pkg-config --variable=libdir openssl)
 VPLATFORMENV := CFLAGS='-I"$(OPENSSL_INCLUDEDIR)" -L"$(OPENSSL_LIBDIR)" $(CFLAGS)'
 endif
 TARGET := vaddy$(EXEEXT)
+ifneq ($(strip $(CFABRIC)),)
+TARGET := .build/vaddy-cfabric
+endif
 
 # Homebrew's default pkg-config may still select an obsolete OpenSSL keg.
 OPENSSL_PKGCONFIG := $(firstword $(wildcard /opt/homebrew/opt/openssl@3/lib/pkgconfig /usr/local/opt/openssl@3/lib/pkgconfig))
@@ -33,11 +36,22 @@ all: $(TARGET)
 	mkdir -p .build
 	$(CXX) -std=c++17 -O2 $(shell pkg-config --cflags re2) -c src/regex/regex.cc -o $@
 
-$(TARGET): .build/regex.o $(wildcard src/*.v src/*/*.v src/*.h src/*/*.h) v.mod Makefile
+$(TARGET): .build/regex.o $(wildcard src/*.v src/*/*.v src/*.h src/*/*.h $(CFABRIC)) v.mod Makefile
+ifneq ($(strip $(CFABRIC)),)
+	$(CFABRIC) -Duse_openssl -o $@ src/main.v
+else
 	$(VPLATFORMENV) $(V) $(VFLAGS) -d use_openssl -o $@ src
+endif
 
 test: .build/regex.o
+ifneq ($(strip $(CFABRIC)),)
+	@set -e; for file in $(shell find src -name '*_test.v' | sort); do \
+		echo "Testing $$file"; \
+		$(CFABRIC) -Duse_openssl "$$file"; \
+	done
+else
 	$(VPLATFORMENV) $(V) $(VTESTFLAGS) -d use_openssl test src
+endif
 
 integration: $(TARGET)
 	python3 tests/integration.py ./$(TARGET)
@@ -85,7 +99,7 @@ fmt:
 
 install: $(TARGET)
 	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 755 $(TARGET) $(DESTDIR)$(PREFIX)/bin/$(TARGET)
+	install -m 755 $(TARGET) $(DESTDIR)$(PREFIX)/bin/$(notdir $(TARGET))
 
 clean:
-	rm -f vaddy vaddy.exe .build/regex.o
+	rm -f vaddy vaddy.exe .build/vaddy-cfabric .build/regex.o

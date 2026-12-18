@@ -25,6 +25,8 @@ class CompilerPackageTests(unittest.TestCase):
             binary.write_bytes(b'V')
             packaging.package('linux-x86_64', binary, root)
             binary.write_bytes(b'CFabric')
+            (root / 'cfabric').mkdir()
+            (root / 'cfabric/LICENSE').write_text('CFabric license')
             packaging.package('linux-x86_64', binary, root, root / 'cfabric')
             for name, contents in [('vaddy-linux-x86_64', b'V'), ('vaddy-cfabric-linux-x86_64', b'CFabric')]:
                 with tarfile.open(root / (name + '.tar.gz')) as bundle:
@@ -32,6 +34,7 @@ class CompilerPackageTests(unittest.TestCase):
                     info = bundle.extractfile(name + '/BUILD.txt').read().decode()
                     self.assertIn('Commit: app\n', info)
                     self.assertEqual('CFabric: compiler\nvlib: library\n' in info, contents == b'CFabric')
+                    self.assertEqual(name + '/licenses/CFabric-MIT.txt' in bundle.getnames(), contents == b'CFabric')
 
 
 class WindowsBundleTests(unittest.TestCase):

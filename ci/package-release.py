@@ -169,6 +169,7 @@ def package(target, binary, destination, cfabric=None):
         revision = output('git', '-C', ROOT, 'rev-parse', 'HEAD')
         info = f'Target: {target}\nCommit: {revision}\nRef: {os.getenv("GITHUB_REF", "local")}\n'
         if cfabric:
+            copy(cfabric / 'LICENSE', stage / 'licenses/CFabric-MIT.txt')
             info += f'CFabric: {output("git", "-C", cfabric, "rev-parse", "HEAD")}\n'
             info += f'vlib: {output("git", "-C", cfabric / "v", "rev-parse", "HEAD")}\n'
         (stage / 'BUILD.txt').write_text(info)

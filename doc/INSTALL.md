@@ -3,7 +3,7 @@
 Download an archive from [GitHub Releases](https://github.com/trufae/vaddy/releases/latest)
 and extract it. No V compiler is needed. Each archive includes `vaddy` (or
 `vaddy.exe`), an example `Caddyfile`, build information and third-party notices.
-The release's `SHA256SUMS` file covers all five archives.
+The release's `SHA256SUMS` file covers all eight archives.
 
 | Download | Supported system |
 | --- | --- |
@@ -12,6 +12,14 @@ The release's `SHA256SUMS` file covers all five archives.
 | `vaddy-macos-x86_64.tar.gz` | macOS 15 or newer, Intel |
 | `vaddy-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64, glibc |
 | `vaddy-alpine-x86_64.tar.gz` | Alpine 3.24 x86-64, musl |
+| `vaddy-cfabric-macos-arm64.tar.gz` | macOS 15 or newer, Apple Silicon, built with CFabric |
+| `vaddy-cfabric-macos-x86_64.tar.gz` | macOS 15 or newer, Intel, built with CFabric |
+| `vaddy-cfabric-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64, glibc, built with CFabric |
+
+The `vaddy-cfabric-*` archives use CFabric's native V frontend. The other
+archives use the V compiler. Both contain a `vaddy` executable on macOS and Linux.
+Use the matching archive and directory names in the commands below.
+CFabric packages record the compiler and vlib revisions in `BUILD.txt`.
 
 Linux and Alpine binaries use system libraries. Other distributions may work
 with compatible library versions; these are the build and test baselines.

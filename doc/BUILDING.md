@@ -14,14 +14,14 @@ git build with the required vlib APIs, including `time.parse_duration`.
 
 [ci.yml](../.github/workflows/ci.yml) runs on pushes, pull requests, and manual
 dispatch. Jobs fail independently, so a failure on one OS does not cancel the
-other platforms. Each native job builds an optimized binary, runs all V test
-files, validates the example Caddyfile, and runs the real loopback TCP/TLS
-integration test with a temporary local CA.
+other platforms. The V and CFabric jobs build separate binaries. Both run all
+V test files, validate the example Caddyfile, and exercise HTTP, TLS, reloads,
+HTTP/2, compression and static files against local servers.
 
 | Job | Toolchain | Networking backend |
 | --- | --- | --- |
-| Ubuntu 24.04 | Clang, system OpenSSL | epoll |
-| macOS 15, Apple Silicon and Intel | Clang, Homebrew OpenSSL 3 | kqueue |
+| Ubuntu 24.04 | V and CFabric, Clang, system OpenSSL | epoll |
+| macOS 15, Apple Silicon and Intel | V and CFabric, Clang, Homebrew OpenSSL 3 | kqueue |
 | Windows Server 2022 | MSYS2 UCRT64 GCC and OpenSSL; native Windows executable | Winsock `WSAPoll` |
 | Alpine x86-64 | Clang and musl in an Alpine 3.24 container | epoll |
 
@@ -40,13 +40,14 @@ git push origin 0.1.0
 
 The tagged commit must contain the workflow. Branch pushes, pull requests,
 manual runs and tags such as `v0.1.0` or `nightly` do not publish releases.
-All native and Alpine build, test and packaging jobs must succeed first.
+All V, CFabric and Alpine build, test and packaging jobs must succeed first.
 The publishing job alone receives `contents: write` and uses the built-in
 `GITHUB_TOKEN`; no release secret is needed.
 
-Each release contains five archives: Windows x86-64, macOS arm64 and x86-64,
-Ubuntu 24.04 x86-64 and Alpine 3.24 x86-64, plus `SHA256SUMS`. The archive names
-stay constant so `/releases/latest/download/` links keep working.
+Each release contains five V archives for Windows x86-64, macOS arm64 and x86-64,
+Ubuntu 24.04 x86-64 and Alpine 3.24 x86-64. Three additional `vaddy-cfabric-*`
+archives cover Ubuntu and both macOS architectures. `SHA256SUMS` covers all eight
+archives. The names stay constant so `/releases/latest/download/` links keep working.
 Numeric tags are published as regular releases and marked latest, with generated
 release notes. Tag builds are not cancelled by subsequent pushes.
 
@@ -59,7 +60,7 @@ and a CA bundle, and smoke-test the package with the build toolchain removed
 from `PATH`. macOS packages are not notarized. Linux and Alpine use the runtime
 packages listed in [installation instructions](INSTALL.md).
 
-The release assets use the pinned compiler from the main CI workflow.
+The release assets use the pinned compilers from the main CI workflow.
 For a local packaging check after `make`, run (choosing the target for your host):
 
 ```sh
@@ -91,6 +92,39 @@ The script requires Git and network access, and refuses to overwrite an existing
 destination. `CC` selects the Unix bootstrap C compiler, defaulting to Clang.
 `V_REPOSITORY`, `V_REVISION`, `VC_REPOSITORY`, and `VC_REVISION` can override the
 pins for an explicit toolchain experiment. Revisions must be full commit IDs.
+
+## Native builds with CFabric
+
+[CFabric](https://github.com/lasarux/cfabric) compiles the V sources directly.
+Install the same native libraries as for V. The bootstrap script builds CFabric
+and fetches the V standard library into a new directory. It needs Git, Make and
+Clang. You can run it without an installed V compiler.
+
+```sh
+sh ci/bootstrap-cfabric.sh
+export CFABRIC="$PWD/.tools/cfabric/cfabric"
+export VLIBROOT="$PWD/.tools/cfabric/v/vlib"
+make
+make test
+./.build/vaddy-cfabric validate --config Caddyfile
+make integration
+python3 -m venv .tools/http2-tests
+.tools/http2-tests/bin/pip install -r tests/requirements.txt
+make http2 PYTHON=.tools/http2-tests/bin/python
+make encode files
+unset CFABRIC VLIBROOT
+```
+
+While `CFABRIC` is set, the build and integration targets use
+`.build/vaddy-cfabric`, leaving the regular `./vaddy` binary in place.
+`CFABRIC_REVISION` and `CFABRIC_VLIB_REVISION` in
+[ci/toolchain.env](../ci/toolchain.env) pin the compiler and library separately.
+The CFabric build uses a newer vlib for a `json2` initialization fix.
+To package it locally, choose the target matching your host, for example
+
+```sh
+python3 ci/package-release.py macos-arm64 .build/vaddy-cfabric --cfabric .tools/cfabric
+```
 
 ## Native Windows build
 

@@ -6,6 +6,8 @@ It preserves every extension mapping, including V's additions. Regenerate with
 `v -gc none run tools/generate_mime.vsh .tools/v/vlib/net/http/mime/db.v`; the generated
 file records the source hash. V's copyright and MIT license are included in
 [licenses/V-MIT.txt](licenses/V-MIT.txt).
+Archives built with CFabric also include its MIT license in
+`licenses/CFabric-MIT.txt`.
 The perfect-hash layout and word-window lookup are adapted from V's MIME
 branch, commits `3c137b83c9` and `c7a73a58bd`, using the pinned mappings above.
 

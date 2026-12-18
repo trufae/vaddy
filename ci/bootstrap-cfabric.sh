@@ -8,5 +8,5 @@ destination=${1:-.tools/cfabric}
 
 checkout "$CFABRIC_REPOSITORY" "$CFABRIC_REVISION" "$destination"
 checkout "$V_REPOSITORY" "$CFABRIC_VLIB_REVISION" "$destination/v"
-make -C "$destination" -j4 CC="${CC:-clang}" FRONTENDS="c v" cfabric
+make -C "$destination" -j4 CC="${CC:-clang}" FRONTENDS="c v" LEGACY_MICRO=0 cfabric
 "$destination/cfabric" --version

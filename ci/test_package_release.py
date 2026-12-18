@@ -1,7 +1,8 @@
-"""Check dependency bundling and smoke tests without requiring a Windows host."""
+"""Test release packaging without requiring every target platform."""
 import importlib.util
 import os
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,6 +11,27 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location('package_release', Path(__file__).with_name('package-release.py'))
 packaging = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(packaging)
+
+
+class CompilerPackageTests(unittest.TestCase):
+    def test_native_archives_coexist_and_record_the_cfabric_toolchain(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+                patch.object(packaging.platform, 'machine', return_value='x86_64'), \
+                patch.object(packaging.platform, 'system', return_value='Linux'), \
+                patch.object(packaging, 'smoke_test'), \
+                patch.object(packaging, 'output', side_effect=['app', 'app', 'compiler', 'library']):
+            root = Path(temporary)
+            binary = root / 'vaddy'
+            binary.write_bytes(b'V')
+            packaging.package('linux-x86_64', binary, root)
+            binary.write_bytes(b'CFabric')
+            packaging.package('linux-x86_64', binary, root, root / 'cfabric')
+            for name, contents in [('vaddy-linux-x86_64', b'V'), ('vaddy-cfabric-linux-x86_64', b'CFabric')]:
+                with tarfile.open(root / (name + '.tar.gz')) as bundle:
+                    self.assertEqual(bundle.extractfile(name + '/vaddy').read(), contents)
+                    info = bundle.extractfile(name + '/BUILD.txt').read().decode()
+                    self.assertIn('Commit: app\n', info)
+                    self.assertEqual('CFabric: compiler\nvlib: library\n' in info, contents == b'CFabric')
 
 
 class WindowsBundleTests(unittest.TestCase):

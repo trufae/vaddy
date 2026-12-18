@@ -150,14 +150,14 @@ def smoke_test(stage, windows, bundled):
                    env=env, check=True)
 
 
-def package(target, binary, destination):
+def package(target, binary, destination, cfabric=None):
     system, arch = target.split('-', 1)
     native_arch = {'amd64': 'x86_64', 'aarch64': 'arm64'}.get(platform.machine().lower(), platform.machine().lower())
     native_system = {'Darwin': 'macos', 'Windows': 'windows', 'Linux': 'linux'}.get(platform.system())
     if arch != native_arch or (system != native_system and not (system == 'alpine' and native_system == 'linux')):
         raise RuntimeError(f'{target} does not match the packaging host')
     destination.mkdir(parents=True, exist_ok=True)
-    name = 'vaddy-' + target
+    name = ('vaddy-cfabric-' if cfabric else 'vaddy-') + target
     with tempfile.TemporaryDirectory() as temporary:
         stage = Path(temporary) / name
         stage.mkdir()
@@ -167,7 +167,11 @@ def package(target, binary, destination):
         copy(ROOT / 'doc/THIRD_PARTY.md', stage / 'THIRD_PARTY.md')
         shutil.copytree(ROOT / 'doc/licenses', stage / 'licenses')
         revision = output('git', '-C', ROOT, 'rev-parse', 'HEAD')
-        (stage / 'BUILD.txt').write_text(f'Target: {target}\nCommit: {revision}\nRef: {os.getenv("GITHUB_REF", "local")}\n')
+        info = f'Target: {target}\nCommit: {revision}\nRef: {os.getenv("GITHUB_REF", "local")}\n'
+        if cfabric:
+            info += f'CFabric: {output("git", "-C", cfabric, "rev-parse", "HEAD")}\n'
+            info += f'vlib: {output("git", "-C", cfabric / "v", "rev-parse", "HEAD")}\n'
+        (stage / 'BUILD.txt').write_text(info)
         if system == 'macos':
             bundle_macos(stage, binary)
         elif system == 'windows':
@@ -198,5 +202,6 @@ if __name__ == '__main__':
     parser.add_argument('target', choices=TARGETS)
     parser.add_argument('binary', type=Path)
     parser.add_argument('--output', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--cfabric', type=Path, help='CFabric checkout created by ci/bootstrap-cfabric.sh')
     args = parser.parse_args()
-    package(args.target, args.binary.resolve(strict=True), args.output.resolve())
+    package(args.target, args.binary.resolve(strict=True), args.output.resolve(), args.cfabric)

@@ -31,9 +31,10 @@ class CompilerPackageTests(unittest.TestCase):
             for name, contents in [('vaddy-linux-x86_64', b'V'), ('vaddy-cfabric-linux-x86_64', b'CFabric')]:
                 with tarfile.open(root / (name + '.tar.gz')) as bundle:
                     self.assertEqual(bundle.extractfile(name + '/vaddy').read(), contents)
-                    info = bundle.extractfile(name + '/BUILD.txt').read().decode()
-                    self.assertIn('Commit: app\n', info)
-                    self.assertEqual('CFabric: compiler\nvlib: library\n' in info, contents == b'CFabric')
+                    info = bundle.extractfile(name + '/BUILD.txt').read().decode().splitlines()
+                    self.assertIn('Commit: app', info)
+                    self.assertEqual('CFabric: compiler' in info, contents == b'CFabric')
+                    self.assertEqual('vlib: library' in info, contents == b'CFabric')
                     self.assertEqual(name + '/licenses/CFabric-MIT.txt' in bundle.getnames(), contents == b'CFabric')
 
 
